@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: 'pass'
+      POSTGRES_USER: 'user'
+      POSTGRES_DB: 'raw'
+
+    volumes:
+      - ./data/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  adminer:
+    image: adminer
+    restart: no
+    ports:
+      - 8080:8080
+
