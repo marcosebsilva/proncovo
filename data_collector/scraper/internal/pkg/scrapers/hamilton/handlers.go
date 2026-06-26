@@ -1,10 +1,9 @@
-package hamilton_scraper
+package hamilton
 
 import (
 	"data_collector/scraper/internal/types"
 	"fmt"
 	"log"
-
 	"github.com/gocolly/colly"
 )
 

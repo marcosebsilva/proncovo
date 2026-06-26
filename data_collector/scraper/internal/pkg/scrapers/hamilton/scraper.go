@@ -1,4 +1,4 @@
-package hamilton_scraper
+package hamilton
 
 import (
 	"data_collector/scraper/internal/types"
@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
-type HamiltonScraper struct {
+type hamiltonScraper struct {
 	collector *colly.Collector
 	metadata  types.ScraperMetadata
 }
@@ -39,17 +39,17 @@ func New(listingChannel chan<- *types.ScrapedRawListing) types.Scraper {
 	collector.OnScraped(onScraped)
 	collector.OnRequest(onRequest)
 
-	return &HamiltonScraper{
+	return &hamiltonScraper{
 		metadata:  metadata,
 		collector: collector,
 	}
 }
 
-func (s *HamiltonScraper) Metadata() types.ScraperMetadata {
+func (s *hamiltonScraper) Metadata() types.ScraperMetadata {
 	return s.metadata
 }
 
-func (s *HamiltonScraper) Scrape() {
+func (s *hamiltonScraper) Scrape() {
 	s.collector.Visit(fmt.Sprintf(s.metadata.BaseUrl, 1))
 	s.collector.Wait()
 }
