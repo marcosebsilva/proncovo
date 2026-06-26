@@ -3,6 +3,9 @@ package types
 import "time"
 
 type ScrapedRawListing struct {
-	RawData     string
-	ScrapedAt   time.Time
+	Source     string 
+	URL        string
+	ListingKey string
+	RawData    string
+	ScrapedAt  time.Time
 }

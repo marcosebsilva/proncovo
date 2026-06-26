@@ -1,8 +1,9 @@
 package main
 
 import (
-	"data_collector/scraper/internal/loader"
-	"data_collector/scraper/internal/pkg/hamilton_scraper"
+	"context"
+	"data_collector/scraper/internal/pkg/loader"
+	"data_collector/scraper/internal/pkg/scrapers/hamilton"
 	"data_collector/scraper/internal/types"
 	"fmt"
 	"sync"
@@ -12,7 +13,7 @@ import (
 type scraperCreator func(listingChannel chan<- *types.ScrapedRawListing) types.Scraper
 
 var scraperGenerators = []scraperCreator{
-	hamilton_scraper.New,
+	hamilton.New,
 }
 
 func main() {
@@ -26,6 +27,13 @@ func main() {
 		scrapers[i] = createScraper(listingSnapshots)
 	}
 
+	//create loader
+	ctx := context.Background()
+	l, err := loader.New(ctx, listingSnapshots)
+	if err != nil {
+		panic(err)
+	}
+
 	start := time.Now()
 	// run scrapers
 	for _, scraper := range scrapers {
@@ -36,17 +44,12 @@ func main() {
 	}
 	fmt.Println("Scrapers started!")
 
-
 	// launches routine that closes channel after all scrapers are done
-	go func(){
+	go func() {
 		wgScrapers.Wait()
 		fmt.Println("All scrapers finished in ", time.Since(start))
 		close(listingSnapshots)
 	}()
 
-
-	for snapshot := range listingSnapshots {
-		loader.Load(snapshot)
-	}
-
+	l.Run()
 }
