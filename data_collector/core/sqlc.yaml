@@ -1,0 +1,10 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    queries: "../../data/queries/raw_db_queries.sql"
+    schema: "../../data/migrations/raw_db_migration.sql"
+    gen:
+      go:
+        package: "database"
+        out: "pkg/database" # this should probably use a variable/argument of a output or whatever folder
+        sql_package: "pgx/v5"
