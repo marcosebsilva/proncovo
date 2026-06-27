@@ -16,6 +16,7 @@ type loaderStruct struct {
 	conn             *pgx.Conn
 }
 
+//TODO: check if a call per scraped item wont fuck up or create too many connections or whatever
 func New(ctx context.Context, rawSnapshots <-chan *types.ScrapedRawListing) (types.Loader, error) {
 	conn, err := connection(ctx)
 	// TODO: do something here
@@ -31,9 +32,12 @@ func New(ctx context.Context, rawSnapshots <-chan *types.ScrapedRawListing) (typ
 	}, nil
 }
 
+//TODO: keep in memory reference to prevent querying the sources every time;
 func (l *loaderStruct) Run() {
 	for snapshot := range l.scrapedSnapshots {
-		// check if hash exists
+		// TODO: check if hash exists
+		// it should match the listing key + hash combination,
+		// considering that we might have duplicated listings
 		h := hash(snapshot.RawData)
 		data, err := l.queries.GetRawListingSnapshotByHash(l.ctx, h)
 
@@ -42,8 +46,9 @@ func (l *loaderStruct) Run() {
 		} else {
 			fmt.Print(data)
 		}
-
-		// check if RawListing with the same ListingKey exists
+		
+		//TODO:implement logic to create a RawListing first and
+		// then associate it with this RawListingSnapshot
 
 	}
 
