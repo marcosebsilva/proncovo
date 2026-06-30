@@ -11,35 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const createRawListing = `-- name: CreateRawListing :one
-INSERT INTO raw_listings(
-  source_url, source_listing_key
-) VALUES (
-  $1, $2
-)
-RETURNING id, source_id, source_url, source_listing_key, first_seen_at, last_seen_at, updated_at
-`
-
-type CreateRawListingParams struct {
-	SourceUrl        string
-	SourceListingKey string
-}
-
-func (q *Queries) CreateRawListing(ctx context.Context, arg CreateRawListingParams) (RawListing, error) {
-	row := q.db.QueryRow(ctx, createRawListing, arg.SourceUrl, arg.SourceListingKey)
-	var i RawListing
-	err := row.Scan(
-		&i.ID,
-		&i.SourceID,
-		&i.SourceUrl,
-		&i.SourceListingKey,
-		&i.FirstSeenAt,
-		&i.LastSeenAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
 const createRawListingSnapshot = `-- name: CreateRawListingSnapshot :one
 INSERT INTO raw_listing_snapshots(
   raw_listing_id, raw_data_hash, raw_data
@@ -68,13 +39,19 @@ func (q *Queries) CreateRawListingSnapshot(ctx context.Context, arg CreateRawLis
 	return i, err
 }
 
-const getRawListingSnapshotByHash = `-- name: GetRawListingSnapshotByHash :one
+const getRawListingSnapshotByListingAndHash = `-- name: GetRawListingSnapshotByListingAndHash :one
 SELECT id, raw_listing_id, raw_data_hash, raw_data, created_at FROM raw_listing_snapshots
-WHERE raw_data_hash = $1 LIMIT 1
+WHERE raw_listing_id = $1 AND raw_data_hash = $2
+LIMIT 1
 `
 
-func (q *Queries) GetRawListingSnapshotByHash(ctx context.Context, rawDataHash string) (RawListingSnapshot, error) {
-	row := q.db.QueryRow(ctx, getRawListingSnapshotByHash, rawDataHash)
+type GetRawListingSnapshotByListingAndHashParams struct {
+	RawListingID pgtype.UUID
+	RawDataHash  string
+}
+
+func (q *Queries) GetRawListingSnapshotByListingAndHash(ctx context.Context, arg GetRawListingSnapshotByListingAndHashParams) (RawListingSnapshot, error) {
+	row := q.db.QueryRow(ctx, getRawListingSnapshotByListingAndHash, arg.RawListingID, arg.RawDataHash)
 	var i RawListingSnapshot
 	err := row.Scan(
 		&i.ID,
@@ -86,31 +63,75 @@ func (q *Queries) GetRawListingSnapshotByHash(ctx context.Context, rawDataHash s
 	return i, err
 }
 
-const updateRawListing = `-- name: UpdateRawListing :exec
-UPDATE raw_listings
-  set last_seen_at = COALESCE($2, last_seen_at),
-  updated_at = COALESCE($3, updated_at),
-  source_url = COALESCE($4, source_url),
-  source_listing_key = COALESCE($5, source_listing_key)
+const listListingSources = `-- name: ListListingSources :many
+SELECT id, name, base_url, created_at FROM listing_sources
+`
 
+func (q *Queries) ListListingSources(ctx context.Context) ([]ListingSource, error) {
+	rows, err := q.db.Query(ctx, listListingSources)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListingSource
+	for rows.Next() {
+		var i ListingSource
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.BaseUrl,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markRawListingUpdated = `-- name: MarkRawListingUpdated :exec
+UPDATE raw_listings
+SET updated_at = NOW()
 WHERE id = $1
 `
 
-type UpdateRawListingParams struct {
-	ID               pgtype.UUID
-	LastSeenAt       pgtype.Timestamptz
-	UpdatedAt        pgtype.Timestamptz
-	SourceUrl        string
-	SourceListingKey string
+func (q *Queries) MarkRawListingUpdated(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, markRawListingUpdated, id)
+	return err
 }
 
-func (q *Queries) UpdateRawListing(ctx context.Context, arg UpdateRawListingParams) error {
-	_, err := q.db.Exec(ctx, updateRawListing,
-		arg.ID,
-		arg.LastSeenAt,
-		arg.UpdatedAt,
-		arg.SourceUrl,
-		arg.SourceListingKey,
+const upsertRawListing = `-- name: UpsertRawListing :one
+INSERT INTO raw_listings(
+  source_id, source_url, source_listing_key
+) VALUES (
+  $1, $2, $3
+)
+ON CONFLICT (source_id, source_listing_key)
+DO UPDATE SET
+  last_seen_at = NOW()
+RETURNING id, source_id, source_url, source_listing_key, first_seen_at, last_seen_at, updated_at
+`
+
+type UpsertRawListingParams struct {
+	SourceID         pgtype.UUID
+	SourceUrl        string
+	SourceListingKey int32
+}
+
+func (q *Queries) UpsertRawListing(ctx context.Context, arg UpsertRawListingParams) (RawListing, error) {
+	row := q.db.QueryRow(ctx, upsertRawListing, arg.SourceID, arg.SourceUrl, arg.SourceListingKey)
+	var i RawListing
+	err := row.Scan(
+		&i.ID,
+		&i.SourceID,
+		&i.SourceUrl,
+		&i.SourceListingKey,
+		&i.FirstSeenAt,
+		&i.LastSeenAt,
+		&i.UpdatedAt,
 	)
-	return err
+	return i, err
 }

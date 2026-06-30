@@ -19,7 +19,7 @@ type RawListing struct {
 	ID               pgtype.UUID
 	SourceID         pgtype.UUID
 	SourceUrl        string
-	SourceListingKey string
+	SourceListingKey int32
 	FirstSeenAt      pgtype.Timestamptz
 	LastSeenAt       pgtype.Timestamptz
 	UpdatedAt        pgtype.Timestamptz

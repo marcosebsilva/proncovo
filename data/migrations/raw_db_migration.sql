@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS raw_listings (
         ON DELETE RESTRICT,
 
     source_url TEXT NOT NULL,
-    source_listing_key TEXT NOT NULL,
+    source_listing_key INT NOT NULL,
 
     first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
